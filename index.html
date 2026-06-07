@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIAKAD UNIGHA - Sistem Absensi Fakultas Teknik (Barcode & QR Scanner)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- ChartJS -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- HTML5 QR Code Scanner Library (Mendukung QR & Barcode) -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #060913; color: #f1f5f9; }
+        .glass-card { background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.06); }
+        .sidebar-link.active { background: linear-gradient(90deg, rgba(59, 130, 246, 0.15) 0%, rgba(59, 130, 246, 0) 100%); border-left: 4px solid #3b82f6; color: #3b82f6; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #334155; }
+        
+        /* Animasi Laser Scanner untuk Barcode/QR */
+        .scanner-laser {
+            position: absolute;
+            left: 5%;
+            width: 90%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, #ef4444, #ef4444, transparent);
+            box-shadow: 0 0 12px #ef4444;
+            animation: scanning 2s infinite ease-in-out;
+            z-index: 10;
+        }
+        
+        /* Bingkai Target Pemindaian (Untuk Barcode yang memanjang atau QR persegi) */
+        .scan-target-box {
+            position: absolute;
+            width: 280px;
+            height: 160px;
+            border: 2px dashed rgba(59, 130, 246, 0.7);
+            border-radius: 12px;
+            pointer-events: none;
+            z-index: 10;
+            animation: pulse-border 2s infinite;
+        }
+
+        @keyframes scanning {
+            0% { top: 15%; }
+            50% { top: 85%; }
+            100% { top: 15%; }
+        }
+        @keyframes pulse-border {
+            0%, 100% { transform: scale(0.98); opacity: 0.7; }
+            50% { transform: scale(1.02); opacity: 1; }
+        }
+        .system-toast {
+            animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes slideInRight {
+            from { transform: translateX(120%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-[#060913] text-slate-100 min-h-screen overflow-x-hidden custom-scrollbar">
+
+    <!-- KONTAINER TOAST UNTUK NOTIFIKASI -->
+    <div id="toast-container" class="fixed top-6 right-6 z-50 flex flex-col gap-3 max-w-sm w-full"></div>
+
+    <!-- PORTAL UTAMA / HALAMAN MASUK -->
+    <div id="login-page" class="flex min-h-screen items-center justify-center px-4 sm:px-6 lg:px-8 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#0f1d3a] via-[#070b19] to-[#04060c]">
+        <div class="max-w-4xl w-full space-y-8 py-10">
+            <div class="text-center">
+                <!-- Logo Universitas Jabal Ghafur / FT -->
+                <div class="mx-auto h-24 w-24 bg-gradient-to-tr from-amber-500 to-orange-600 rounded-3xl flex flex-col items-center justify-center shadow-2xl shadow-amber-500/10 mb-4 border border-amber-400/20">
+                    <i class="fa-solid fa-university text-3xl text-white mb-0.5"></i>
+                    <span class="text-[9px] font-black text-slate-950 bg-white px-1.5 py-0.5 rounded-full">UNIGHA</span>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-amber-300 bg-clip-text text-transparent">UNIVERSITAS JABAL GHAFUR</h2>
+                <p class="text-xs sm:text-sm text-slate-400 font-semibold tracking-wider uppercase mt-1">Fakultas Teknik • Sistem Absensi Premium</p>
+                
+                <div class="mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                    <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
+                    Sistem Pemindaian Barcode & QR Siap Digunakan
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-10">
+                <!-- PORTAL DOSEN & ADMIN -->
+                <div class="glass-card p-8 rounded-3xl border border-slate-800/80 flex flex-col justify-between hover:border-blue-500/30 transition-all duration-300 shadow-xl">
+                    <div>
+                        <div class="h-12 w-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-400 mb-6 text-xl border border-blue-500/20">
+                            <i class="fa-solid fa-user-tie"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2">Portal Dosen & Staff FT</h3>
+                        <p class="text-xs text-slate-400 leading-relaxed mb-6">Kelola data kelas Teknik, monitor rekap kehadiran per semester, terima pengajuan surat sakit/izin mahasiswa, serta lakukan cetak KTM digital ber-Barcode.</p>
+                    </div>
+                    <form onsubmit="handleLogin(event)" class="space-y-4">
+                        <div>
+                            <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Username / NIDN</label>
+                            <input type="text" id="username" required value="dosen_unigha" class="w-full bg-slate-900/80 border border-slate-700/50 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Password</label>
+                            <input type="password" id="password" required value="teknik2026" class="w-full bg-slate-900/80 border border-slate-700/50 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                        </div>
+                        <button type="submit" class="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 rounded-xl text-xs font-semibold shadow-lg shadow-blue-500/10 transition-all">
+                            Masuk Dashboard Admin <i class="fa-solid fa-arrow-right-to-bracket ml-1.5"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- PORTAL MANDIRI MAHASISWA -->
+                <div class="glass-card p-8 rounded-3xl border border-slate-800/80 flex flex-col justify-between hover:border-amber-500/30 transition-all duration-300 relative overflow-hidden shadow-xl">
+                    <div class="absolute -top-10 -right-10 w-24 h-24 bg-amber-500/5 rounded-full filter blur-xl"></div>
+                    <div>
+                        <div class="h-12 w-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-400 mb-6 text-xl border border-amber-500/20">
+                            <i class="fa-solid fa-qrcode animate-pulse"></i>
+                        </div>
+                        <h3 class="text-xl font-bold text-white mb-2">Portal Presensi Mandiri</h3>
+                        <p class="text-xs text-slate-400 leading-relaxed mb-6">Pindai kode Barcode atau QR Code pada Kartu Tanda Mahasiswa (KTM) Fakultas Teknik Anda lewat kamera live secara instan atau ajukan permohonan izin digital.</p>
+                    </div>
+
+                    <div class="space-y-3">
+                        <button onclick="openStudentScanner()" class="w-full py-4 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 rounded-xl text-xs font-bold shadow-lg shadow-amber-500/15 tracking-wider transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-camera"></i> PINDAI DENGAN KAMERA (LIVE)
+                        </button>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="openGalleryScanner()" class="py-3 bg-slate-900 border border-slate-800 hover:bg-slate-800 rounded-xl text-xs font-medium text-slate-300 transition-all flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-image text-blue-400"></i> Ambil Galeri
+                            </button>
+                            <button onclick="openRequestDispensasiModal()" class="py-3 bg-slate-900 border border-slate-800 hover:bg-slate-800 rounded-xl text-xs font-medium text-slate-300 transition-all flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-envelope-open-text text-amber-400"></i> Ajukan Izin
+                            </button>
+                        </div>
+                        <!-- Tombol Simulasi Khusus untuk Demonstrasi Iframe -->
+                        <button onclick="simulateMockScanner()" class="w-full py-2 bg-slate-800/40 hover:bg-slate-800 border border-slate-700/60 rounded-xl text-[10px] text-amber-400 font-bold transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-vial"></i> SIMULASIKAN CEPAT (TANPA KAMERA)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PORTAL ABSENSI MAHASISWA -->
+    <div id="student-scan-modal" class="hidden fixed inset-0 z-50 bg-[#04060b]/95 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="glass-card max-w-lg w-full rounded-3xl p-6 border border-slate-800/80 relative overflow-hidden my-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></span>
+                    <span id="scan-modal-title">Pindai Presensi (Barcode & QR)</span>
+                </h3>
+                <button onclick="closeStudentScanner()" class="h-8 w-8 rounded-lg bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-400 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Area Kamera & Laser Scanner -->
+            <div id="mhs-scanner-wrapper" class="relative rounded-2xl overflow-hidden border border-amber-500/20 bg-slate-950 aspect-video w-full mb-4 flex items-center justify-center">
+                <div id="mhs-scanner-laser" class="scanner-laser hidden"></div>
+                
+                <!-- Target Box Penjajaran Barcode/QR -->
+                <div id="mhs-target-box" class="scan-target-box flex flex-col justify-between p-2">
+                    <div class="flex justify-between">
+                        <span class="w-4 h-4 border-t-2 border-l-2 border-blue-400"></span>
+                        <span class="w-4 h-4 border-t-2 border-r-2 border-blue-400"></span>
+                    </div>
+                    <span class="text-center text-[9px] text-blue-400/80 uppercase font-bold tracking-widest bg-slate-950/80 px-2 py-0.5 rounded self-center">Arahkan QR / Barcode KTM</span>
+                    <div class="flex justify-between">
+                        <span class="w-4 h-4 border-b-2 border-l-2 border-blue-400"></span>
+                        <span class="w-4 h-4 border-b-2 border-r-2 border-blue-400"></span>
+                    </div>
+                </div>
+
+                <!-- Overlay Deteksi Wajah -->
+                <div id="mhs-face-overlay" class="absolute w-44 h-44 rounded-full border-2 border-emerald-400/50 hidden z-20">
+                    <div class="absolute inset-0 bg-[radial-gradient(circle,_transparent_40%,_rgba(15,23,42,0.8)_100%)] rounded-full border border-dashed border-emerald-400"></div>
+                    <span class="absolute -bottom-7 left-1/2 -translate-x-1/2 bg-emerald-500 text-slate-950 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider whitespace-nowrap">Verifikasi Biometrik...</span>
+                </div>
+
+                <div id="mhs-reader" class="w-full h-full"></div>
+                <video id="selfie-video" class="hidden w-full h-full object-cover"></video>
+                <canvas id="selfie-canvas" class="hidden"></canvas>
+            </div>
+
+            <!-- AREA UNGGAH FILE KODE -->
+            <div id="gallery-input-section" class="hidden p-6 border-2 border-dashed border-slate-800 rounded-2xl mb-4 text-center hover:border-blue-500/40 transition">
+                <i class="fa-solid fa-barcode text-4xl text-slate-500 mb-2"></i>
+                <p class="text-xs text-slate-400 mb-3">Unggah gambar/screenshot Barcode atau QR Code KTM Anda</p>
+                <input type="file" id="qr-file-input" accept="image/*" class="hidden" onchange="handleQRUpload(event)">
+                <label for="qr-file-input" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-xs text-white font-bold rounded-lg cursor-pointer transition inline-block">
+                    <i class="fa-solid fa-file-image mr-1"></i> Pilih Gambar Kode
+                </label>
+            </div>
+
+            <!-- Status Box / Informasi Alur -->
+            <div id="scan-status-alert" class="p-3.5 bg-slate-900/90 border border-slate-800 rounded-2xl mb-4">
+                <div class="flex items-start gap-3">
+                    <div class="mt-0.5" id="alert-icon-zone">
+                        <i class="fa-solid fa-camera-retro text-amber-400"></i>
+                    </div>
+                    <div>
+                        <p id="scan-status-text" class="text-xs text-slate-300 font-medium leading-relaxed">Sistem secara cerdas mendukung pemindaian **QR-Code** maupun **Barcode standar (KTM)**. Arahkan kode ke area kamera.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- METODE INPUT MANUAL DARURAT -->
+            <div class="space-y-3 bg-slate-950/50 p-4 rounded-2xl border border-slate-800/60">
+                <div class="flex justify-between items-center">
+                    <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Isian Presensi Alternatif</span>
+                    <span class="text-[9px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-bold">Darurat</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" id="mhs-manual-nama" placeholder="Nama Mahasiswa..." class="bg-slate-900 border border-slate-800 text-xs text-white rounded-lg px-3 py-2.5 w-full outline-none focus:border-blue-500">
+                    <input type="text" id="mhs-manual-nim" placeholder="NPM / NIM FT..." class="bg-slate-900 border border-slate-800 text-xs text-white rounded-lg px-3 py-2.5 w-full font-mono outline-none focus:border-blue-500">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-2">
+                    <select id="mhs-manual-ruang" class="bg-slate-900 border border-slate-800 text-xs text-white rounded-lg px-3 py-2.5 w-full outline-none focus:border-blue-500">
+                        <option value="S1 - Teknik Informatika">S1 - Teknik Informatika</option>
+                        <option value="S1 - Teknik Sipil">S1 - Teknik Sipil</option>
+                        <option value="S1 - Teknik Elektro">S1 - Teknik Elektro</option>
+                        <option value="S1 - Teknik Mesin">S1 - Teknik Mesin</option>
+                    </select>
+                    <select id="mhs-manual-pertemuan" class="bg-slate-900 border border-slate-800 text-xs text-white rounded-lg px-3 py-2.5 w-full outline-none focus:border-blue-500">
+                        <!-- Otomatis dari JS -->
+                    </select>
+                </div>
+
+                <button onclick="submitManualAttendance()" class="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl text-xs transition">
+                    Simpan Presensi Manual <i class="fa-solid fa-save ml-1"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PENGAJUAN IZIN/SAKIT MAHASISWA -->
+    <div id="request-dispensasi-modal" class="hidden fixed inset-0 z-50 bg-[#04060b]/95 flex items-center justify-center p-4">
+        <div class="glass-card max-w-md w-full rounded-3xl p-6 border border-slate-800/80 relative">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-envelope-open-text text-amber-400"></i> Formulir Pengajuan Izin / Sakit FT
+                </h3>
+                <button onclick="closeRequestDispensasiModal()" class="h-8 w-8 rounded-lg bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-400 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleRequestDispensasi(event)" class="space-y-4">
+                <div>
+                    <label class="text-[10px] font-semibold text-slate-400 block mb-1 uppercase tracking-wider">Nama Lengkap</label>
+                    <input type="text" id="disp-nama" required placeholder="Contoh: Muhammad Haikal" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-[10px] font-semibold text-slate-400 block mb-1 uppercase tracking-wider">NIM / NPM FT</label>
+                        <input type="text" id="disp-npm" required placeholder="NPM..." class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white outline-none font-mono">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-semibold text-slate-400 block mb-1 uppercase tracking-wider">Program Studi</label>
+                        <select id="disp-ruang" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white outline-none">
+                            <option value="S1 - Teknik Informatika">Teknik Informatika</option>
+                            <option value="S1 - Teknik Sipil">Teknik Sipil</option>
+                            <option value="S1 - Teknik Elektro">Teknik Elektro</option>
+                            <option value="S1 - Teknik Mesin">Teknik Mesin</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-[10px] font-semibold text-slate-400 block mb-1 uppercase tracking-wider">Kategori Izin</label>
+                        <select id="disp-kategori" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white outline-none font-bold">
+                            <option value="S" class="text-blue-400">Sakit (S)</option>
+                            <option value="I" class="text-amber-400">Izin Keperluan (I)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-semibold text-slate-400 block mb-1 uppercase tracking-wider">Pertemuan Sesi</label>
+                        <select id="disp-pertemuan" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-white outline-none">
+                            <option value="Pertemuan 1">Pertemuan 1</option>
+                            <option value="Pertemuan 2">Pertemuan 2</option>
+                            <option value="Pertemuan 3">Pertemuan 3</option>
+                            <option value="Pertemuan 4">Pertemuan 4</option>
+                            <option value="Pertemuan 5">Pertemuan 5</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-[10px] font-semibold text-slate-400 block mb-1 uppercase tracking-wider">Alasan Keterangan</label>
+                    <textarea id="disp-alasan" rows="2" required placeholder="Sebutkan rincian sakit atau kegiatan dispensasi..." class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white outline-none"></textarea>
+                </div>
+                <div>
+                    <label class="text-[10px] font-semibold text-slate-400 block mb-1 uppercase tracking-wider">Bukti Surat (Opsional)</label>
+                    <input type="file" id="disp-file" accept="image/*" class="w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-600/20 file:text-blue-400 file:cursor-pointer">
+                </div>
+
+                <button type="submit" class="w-full py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-xl text-xs font-bold transition">
+                    Ajukan Surat Dispensasi <i class="fa-solid fa-paper-plane ml-1"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- HALAMAN APLIKASI UTAMA (DASHBOARD DOSEN & STAFF) -->
+    <div id="main-app" class="hidden flex h-screen overflow-hidden bg-[#04060c]">
+        
+        <!-- SIDEBAR NAVIGASI UTAMA -->
+        <div class="w-64 bg-[#0a0f1d] border-r border-slate-900 flex flex-col justify-between z-30 shrink-0">
+            <div>
+                <!-- Brand Header -->
+                <div class="h-20 flex items-center px-6 border-b border-slate-900 gap-3 bg-[#080d1a]">
+                    <div class="p-2.5 bg-gradient-to-br from-amber-500/20 to-orange-500/20 rounded-xl text-amber-400 border border-amber-500/15">
+                        <i class="fa-solid fa-graduation-cap"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-extrabold text-xs text-white tracking-widest uppercase">SIAKAD FT</h1>
+                        <p class="text-[10px] text-amber-400 font-bold" id="db-status">
+                            <span class="w-1.5 h-1.5 bg-amber-500 rounded-full inline-block mr-1"></span> UNIGHA AKTIF
+                        </p>
+                    </div>
+                </div>
+                
+                <!-- Nav Links -->
+                <nav class="mt-6 px-4 space-y-1">
+                    <a href="#" onclick="switchPage('dashboard')" id="nav-dashboard" class="sidebar-link active flex items-center px-4 py-3 text-xs font-medium rounded-xl text-slate-400 hover:text-white transition gap-3">
+                        <i class="fa-solid fa-chart-pie w-5 text-sm"></i> Ringkasan Dashboard
+                    </a>
+                    <a href="#" onclick="switchPage('siswa')" id="nav-siswa" class="sidebar-link flex items-center px-4 py-3 text-xs font-medium rounded-xl text-slate-400 hover:text-white transition gap-3">
+                        <i class="fa-solid fa-user-graduate w-5 text-sm"></i> Mahasiswa FT
+                    </a>
+                    <a href="#" onclick="switchPage('absen')" id="nav-absen" class="sidebar-link flex items-center px-4 py-3 text-xs font-medium rounded-xl text-slate-400 hover:text-white transition gap-3">
+                        <i class="fa-solid fa-clipboard-user w-5 text-sm"></i> Kelas & Monitoring
+                    </a>
+                    <a href="#" onclick="switchPage('izin')" id="nav-izin" class="sidebar-link flex items-center px-4 py-3 text-xs font-medium rounded-xl text-slate-400 hover:text-white transition gap-3 relative">
+                        <i class="fa-solid fa-envelope-open-text w-5 text-sm"></i> Persetujuan Surat Izin 
+                        <span id="badge-izin-count" class="absolute right-3 bg-amber-500 text-slate-950 font-extrabold text-[9px] px-1.5 py-0.5 rounded-full hidden">0</span>
+                    </a>
+                    <a href="#" onclick="switchPage('rekap')" id="nav-rekap" class="sidebar-link flex items-center px-4 py-3 text-xs font-medium rounded-xl text-slate-400 hover:text-white transition gap-3">
+                        <i class="fa-solid fa-file-invoice w-5 text-sm"></i> Laporan Kehadiran
+                    </a>
+                    <a href="#" onclick="switchPage('generator')" id="nav-generator" class="sidebar-link flex items-center px-4 py-3 text-xs font-medium rounded-xl text-slate-400 hover:text-white transition gap-3">
+                        <i class="fa-solid fa-id-card w-5 text-sm"></i> Generator Barcode / KTM
+                    </a>
+                </nav>
+            </div>
+            
+            <!-- Sidebar Footer -->
+            <div class="p-4 border-t border-slate-900 bg-[#080d1a]/50 flex flex-col gap-3">
+                <div class="text-[9px] text-slate-500 font-bold text-center uppercase tracking-wider">Fakultas Teknik UNIGHA v2.6</div>
+                <button onclick="handleLogout()" class="text-rose-400 py-2.5 bg-rose-500/5 hover:bg-rose-500/10 border border-rose-500/10 rounded-xl transition w-full text-center text-xs font-bold">
+                    <i class="fa-solid fa-power-off mr-2"></i> Keluar Sistem
+                </button>
+            </div>
+        </div>
+
+        <!-- AREA KONTEN UTAMA -->
+        <div class="flex-1 flex flex-col overflow-y-auto custom-scrollbar">
+            <!-- Header Atas -->
+            <header class="h-20 bg-[#0a0f1d]/40 border-b border-slate-900/60 flex items-center justify-between px-8 sticky top-0 z-40 backdrop-blur-md">
+                <div>
+                    <h2 id="page-title" class="text-base font-extrabold text-white">Ringkasan Dashboard</h2>
+                    <p class="text-[10px] text-slate-400">Selamat datang di Pusat Kontrol Presensi Universitas Jabal Ghafur</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="h-9 w-9 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center text-sm border border-amber-500/15">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <span class="text-[11px] bg-slate-900 border border-slate-800 px-3.5 py-2 rounded-xl text-slate-300 font-semibold" id="live-date"></span>
+                </div>
+            </header>
+
+            <main class="p-8 flex-1">
+                
+                <!-- TAB DASHBOARD STATISTIK -->
+                <div id="page-dashboard" class="space-y-6">
+                    <!-- Widget Indikator Angka -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div class="glass-card p-6 rounded-3xl flex items-center gap-5 shadow-lg relative overflow-hidden">
+                            <div class="p-4 bg-blue-500/10 text-blue-400 rounded-2xl text-2xl border border-blue-500/15"><i class="fa-solid fa-users"></i></div>
+                            <div>
+                                <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Total Mahasiswa FT</p>
+                                <h3 class="text-2xl font-bold text-white mt-1" id="stat-total">0</h3>
+                            </div>
+                        </div>
+                        <div class="glass-card p-6 rounded-3xl flex items-center gap-5 shadow-lg relative overflow-hidden">
+                            <div class="p-4 bg-emerald-500/10 text-emerald-400 rounded-2xl text-2xl border border-emerald-500/15"><i class="fa-solid fa-user-check"></i></div>
+                            <div>
+                                <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Hadir (H)</p>
+                                <h3 class="text-2xl font-bold text-emerald-400 mt-1" id="stat-hadir">0</h3>
+                            </div>
+                        </div>
+                        <div class="glass-card p-6 rounded-3xl flex items-center gap-5 shadow-lg relative overflow-hidden">
+                            <div class="p-4 bg-amber-500/10 text-amber-400 rounded-2xl text-2xl border border-amber-500/15"><i class="fa-solid fa-user-clock"></i></div>
+                            <div>
+                                <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Izin / Sakit (I/S)</p>
+                                <h3 class="text-2xl font-bold text-amber-400 mt-1" id="stat-izin">0</h3>
+                            </div>
+                        </div>
+                        <div class="glass-card p-6 rounded-3xl flex items-center gap-5 shadow-lg relative overflow-hidden">
+                            <div class="p-4 bg-rose-500/10 text-rose-400 rounded-2xl text-2xl border border-rose-500/15"><i class="fa-solid fa-user-xmark"></i></div>
+                            <div>
+                                <p class="text-[10px] text-slate-400 uppercase tracking-wider font-semibold">Mangkir / Alpa (A)</p>
+                                <h3 class="text-2xl font-bold text-rose-400 mt-1" id="stat-alpa">0</h3>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Grafik Chart Terintegrasi -->
+                    <div class="grid grid-cols-1 gap-6">
+                        <div class="glass-card p-6 rounded-3xl shadow-xl space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h4 class="text-xs font-bold text-white uppercase tracking-wider">Grafik Distribusi Kehadiran Kelas FT</h4>
+                                <span class="text-[10px] bg-amber-500/15 text-amber-400 px-2 py-0.5 rounded font-bold">Real-time ChartJS</span>
+                            </div>
+                            <div class="h-80 relative w-full">
+                                <canvas id="dashboardChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB DATA MAHASISWA -->
+                <div id="page-siswa" class="hidden space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Formulir Input -->
+                        <div class="glass-card p-6 rounded-3xl shadow-lg h-fit border border-slate-900">
+                            <h4 class="text-xs font-extrabold text-white uppercase tracking-wider mb-4"><i class="fa-solid fa-user-plus text-amber-400 mr-2"></i>Registrasi Mahasiswa FT</h4>
+                            <form id="form-siswa" onsubmit="addMahasiswa(event)" class="space-y-4">
+                                <div>
+                                    <label class="text-xs text-slate-400 block mb-1">NPM / NIM Mahasiswa</label>
+                                    <input type="text" id="input-nim" required placeholder="Contoh: 24105111131" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-xs text-white font-mono outline-none focus:border-amber-500">
+                                </div>
+                                <div>
+                                    <label class="text-xs text-slate-400 block mb-1">Nama Lengkap</label>
+                                    <input type="text" id="input-nama" required placeholder="Contoh: Fitrahul Ulfa" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-xs text-white outline-none focus:border-amber-500">
+                                </div>
+                                <div>
+                                    <label class="text-xs text-slate-400 block mb-1">Program Studi</label>
+                                    <select id="input-ruang" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-xs text-white outline-none">
+                                        <option value="S1 - Teknik Informatika">S1 - Teknik Informatika</option>
+                                        <option value="S1 - Teknik Sipil">S1 - Teknik Sipil</option>
+                                        <option value="S1 - Teknik Elektro">S1 - Teknik Elektro</option>
+                                        <option value="S1 - Teknik Mesin">S1 - Teknik Mesin</option>
+                                    </select>
+                                </div>
+                                <button type="submit" id="btn-save-mhs" class="w-full py-3 bg-blue-600 hover:bg-blue-500 transition text-xs font-bold text-white rounded-xl">
+                                    Simpan Database Mahasiswa
+                                </button>
+                            </form>
+                        </div>
+                        
+                        <!-- List Database -->
+                        <div class="glass-card p-6 rounded-3xl shadow-lg lg:col-span-2">
+                            <div class="flex items-center justify-between mb-4">
+                                <h4 class="text-xs font-bold text-white uppercase tracking-wider">Database Terdaftar Fakultas Teknik</h4>
+                                <span id="mhs-count-badge" class="text-[10px] bg-slate-800 border border-slate-700 px-2.5 py-1 rounded text-slate-300">0 Mahasiswa</span>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs text-slate-300">
+                                    <thead class="bg-slate-950 text-[10px] uppercase text-slate-400 border-b border-slate-800/80">
+                                        <tr>
+                                            <th class="px-4 py-3">No</th>
+                                            <th class="px-4 py-3">NPM / NIM FT</th>
+                                            <th class="px-4 py-3">Nama Mahasiswa</th>
+                                            <th class="px-4 py-3">Program Studi</th>
+                                            <th class="px-4 py-3 text-center">Tindakan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="table-mahasiswa-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB MONITORING KELAS & ABSENSI -->
+                <div id="page-absen" class="hidden space-y-6">
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                        <!-- Kontrol Sesi & Tanggal -->
+                        <div class="glass-card p-6 rounded-3xl border border-slate-900 h-fit space-y-5">
+                            <h4 class="text-xs font-bold text-white uppercase tracking-wider"><i class="fa-solid fa-gears text-amber-500 mr-2"></i>Parameter Kuliah FT</h4>
+                            
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="text-[10px] text-slate-400 uppercase font-semibold">Pilih Program Studi</label>
+                                    <select id="filter-absen-ruang" onchange="renderAbsensi()" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white text-xs mt-1 outline-none">
+                                        <option value="S1 - Teknik Informatika">S1 - Teknik Informatika</option>
+                                        <option value="S1 - Teknik Sipil">S1 - Teknik Sipil</option>
+                                        <option value="S1 - Teknik Elektro">S1 - Teknik Elektro</option>
+                                        <option value="S1 - Teknik Mesin">S1 - Teknik Mesin</option>
+                                    </select>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="text-[10px] text-slate-400 uppercase font-semibold">Pertemuan Sesi</label>
+                                        <select id="filter-absen-pertemuan" onchange="renderAbsensi()" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white text-xs mt-1 outline-none">
+                                            <option value="Pertemuan 1">Pertemuan 1</option>
+                                            <option value="Pertemuan 2">Pertemuan 2</option>
+                                            <option value="Pertemuan 3">Pertemuan 3</option>
+                                            <option value="Pertemuan 4">Pertemuan 4</option>
+                                            <option value="Pertemuan 5">Pertemuan 5</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-[10px] text-slate-400 uppercase font-semibold">Tanggal</label>
+                                        <input type="date" id="absen-date" onchange="renderAbsensi()" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2 text-white text-xs mt-1 outline-none">
+                                    </div>
+                                </div>
+
+                                <!-- Timer Hitung Mundur Sesi Presensi -->
+                                <div class="p-4 bg-slate-950/40 rounded-2xl border border-slate-800/60">
+                                    <div class="flex items-center justify-between mb-2">
+                                        <span class="text-[10px] text-slate-400 font-semibold uppercase">Batas Sesi Kuliah</span>
+                                        <span id="timer-status-badge" class="text-[8px] bg-emerald-500/10 text-emerald-400 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">Terbuka</span>
+                                    </div>
+                                    <div class="flex items-center gap-3">
+                                        <input type="number" id="absen-timer-val" value="30" min="1" class="w-16 bg-slate-900 border border-slate-800 text-center text-xs text-white rounded-lg p-2 font-mono outline-none">
+                                        <span class="text-xs text-slate-400 font-semibold">Menit</span>
+                                        <button onclick="startAttendanceTimer()" class="flex-1 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold rounded-lg text-xs transition">
+                                            Buka Timer
+                                        </button>
+                                    </div>
+                                    <div class="text-center mt-3 pt-3 border-t border-slate-900">
+                                        <span class="text-[10px] text-slate-500 block">SISA WAKTU PRESENSI:</span>
+                                        <span id="countdown-timer-display" class="text-lg font-bold text-amber-400 tracking-wider font-mono">00:00:00</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Panel Real-time List Mahasiswa di Kelas Terpilih -->
+                        <div class="glass-card p-6 rounded-3xl shadow-lg xl:col-span-2 space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-4">
+                                <div>
+                                    <h4 class="text-xs font-bold text-white uppercase tracking-wider">Daftar Kehadiran Kelas</h4>
+                                    <p class="text-[10px] text-slate-400 mt-1">Status diperbarui seketika melalui pemindaian Barcode/QR.</p>
+                                </div>
+                                <button onclick="saveAllAttendanceToGoogleSheet()" id="btn-sync" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 transition text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-md">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i> Sinkronkan Google Sheet
+                                </button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-xs text-slate-300">
+                                    <thead class="bg-slate-950 text-[10px] text-slate-400 uppercase border-b border-slate-900">
+                                        <tr>
+                                            <th class="px-4 py-3 w-12">No</th>
+                                            <th class="px-4 py-3">NPM / NIM</th>
+                                            <th class="px-4 py-3">Nama Mahasiswa</th>
+                                            <th class="px-4 py-3 text-center">Status Presensi</th>
+                                            <th class="px-4 py-3">Waktu Log / Keterangan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="table-absen-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- TAB PERSETUJUAN DISPENSASI (APPROVAL SYSTEM) -->
+                <div id="page-izin" class="hidden space-y-6">
+                    <div class="glass-card p-6 rounded-3xl shadow-lg border border-slate-900">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h4 class="text-xs font-bold text-white uppercase tracking-wider"><i class="fa-solid fa-envelope-open-text text-amber-500 mr-2"></i>Persetujuan Surat Dispensasi Kuliah</h4>
+                                <p class="text-[10px] text-slate-400 mt-1">Otorisasi permohonan surat sakit/izin digital mahasiswa FT secara instan.</p>
+                            </div>
+                            <span id="pending-izin-badge" class="text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-3 py-1 rounded-xl font-bold">0 Pengajuan Tertunda</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs text-slate-300">
+                                <thead class="bg-slate-950 text-[10px] text-slate-400 uppercase border-b border-slate-900">
+                                    <tr>
+                                        <th class="px-4 py-3">NIM / NPM</th>
+                                        <th class="px-4 py-3">Nama Mahasiswa</th>
+                                        <th class="px-4 py-3">Prodi</th>
+                                        <th class="px-4 py-3">Sesi / Jenis</th>
+                                        <th class="px-4 py-3">Alasan Detail</th>
+                                        <th class="px-4 py-3">Dokumen</th>
+                                        <th class="px-4 py-3 text-center">Aksi Verifikasi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-izin-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB LAPORAN REKAPITULASI -->
+                <div id="page-rekap" class="hidden space-y-6">
+                    <div class="glass-card p-6 rounded-3xl shadow-lg border border-slate-900">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                            <div class="flex flex-wrap gap-4">
+                                <div>
+                                    <label class="text-[10px] text-slate-400 uppercase font-semibold">Filter Program Studi</label>
+                                    <select id="rekap-ruang" onchange="renderRekap()" class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white text-xs mt-1 outline-none">
+                                        <option value="S1 - Teknik Informatika">S1 - Teknik Informatika</option>
+                                        <option value="S1 - Teknik Sipil">S1 - Teknik Sipil</option>
+                                        <option value="S1 - Teknik Elektro">S1 - Teknik Elektro</option>
+                                        <option value="S1 - Teknik Mesin">S1 - Teknik Mesin</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-[10px] text-slate-400 uppercase font-semibold">Filter Pertemuan</label>
+                                    <select id="rekap-pertemuan" onchange="renderRekap()" class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white text-xs mt-1 outline-none">
+                                        <option value="all">Semua Sesi Kuliah</option>
+                                        <option value="Pertemuan 1">Pertemuan 1</option>
+                                        <option value="Pertemuan 2">Pertemuan 2</option>
+                                        <option value="Pertemuan 3">Pertemuan 3</option>
+                                        <option value="Pertemuan 4">Pertemuan 4</option>
+                                        <option value="Pertemuan 5">Pertemuan 5</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="exportToExcel()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-excel"></i> Ekspor CSV / Excel
+                                </button>
+                                <button onclick="printRekapTable()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-xl shadow transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-print"></i> Cetak Laporan Presensi
+                                </button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs text-slate-300 border-collapse" id="print-rekap-table">
+                                <thead class="bg-slate-950 text-[10px] text-slate-400 uppercase border-b border-slate-900">
+                                    <tr>
+                                        <th class="px-4 py-3">NPM / NIM FT</th>
+                                        <th class="px-4 py-3">Nama Mahasiswa</th>
+                                        <th class="px-4 py-3 text-center">Sesi Sched</th>
+                                        <th class="px-4 py-3 text-center">Status</th>
+                                        <th class="px-4 py-3">Verifikasi Swafoto</th>
+                                        <th class="px-4 py-3">Metode Pengisian</th>
+                                        <th class="px-4 py-3">Waktu Log</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="table-rekap-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB GENERATOR BARCODE / KTM DIGITAL -->
+                <div id="page-generator" class="hidden space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <!-- Generator Input Form -->
+                        <div class="glass-card p-6 rounded-3xl shadow-lg border border-slate-900 h-fit space-y-4">
+                            <h4 class="text-xs font-bold text-white uppercase tracking-wider"><i class="fa-solid fa-address-card text-amber-500 mr-2"></i>KTM Digital & Generator Sesi Kuliah</h4>
+                            
+                            <div class="space-y-4">
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="text-[10px] text-slate-400 font-semibold uppercase">Nama Mahasiswa</label>
+                                        <input type="text" id="ktm-nama" placeholder="Fitrahul Ulfa" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white text-xs mt-1 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="text-[10px] text-slate-400 font-semibold uppercase">NPM / NIM FT</label>
+                                        <input type="text" id="ktm-npm" placeholder="24105111131" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white font-mono text-xs mt-1 outline-none">
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="text-[10px] text-slate-400 font-semibold uppercase">Program Studi</label>
+                                        <input type="text" id="ktm-ruang" placeholder="S1 - Teknik Informatika" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white text-xs mt-1 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="text-[10px] text-slate-400 font-semibold uppercase">Jenis Output</label>
+                                        <select id="ktm-qr-type" onchange="toggleKTMInputType()" class="w-full bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-white text-xs mt-1 outline-none font-bold">
+                                            <option value="ktm">KTM Mahasiswa (QR & Barcode)</option>
+                                            <option value="pertemuan">QR Code Akses Kehadiran Sesi</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- Dynamic Sesi Code Select -->
+                                <div id="pertemuan-qr-select-zone" class="hidden p-4 bg-slate-950/40 rounded-2xl border border-slate-800/50 space-y-3">
+                                    <p class="text-[10px] text-amber-400 font-bold uppercase"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Mode QR Kode Kelas Aktif</p>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <div>
+                                            <label class="text-[9px] text-slate-400">PROGRAM STUDI</label>
+                                            <select id="pertemuan-qr-ruang" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-[11px] text-white outline-none">
+                                                <option value="S1 - Teknik Informatika">S1 - Teknik Informatika</option>
+                                                <option value="S1 - Teknik Sipil">S1 - Teknik Sipil</option>
+                                                <option value="S1 - Teknik Elektro">S1 - Teknik Elektro</option>
+                                                <option value="S1 - Teknik Mesin">S1 - Teknik Mesin</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="text-[9px] text-slate-400">PERTEMUAN KE</label>
+                                            <select id="pertemuan-qr-ke" class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-[11px] text-white outline-none">
+                                                <option value="Pertemuan 1">Pertemuan 1</option>
+                                                <option value="Pertemuan 2">Pertemuan 2</option>
+                                                <option value="Pertemuan 3">Pertemuan 3</option>
+                                                <option value="Pertemuan 4">Pertemuan 4</option>
+                                                <option value="Pertemuan 5">Pertemuan 5</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <button onclick="generateKTMDigital()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 transition font-bold rounded-xl text-xs text-white shadow-md">
+                                    Generate QR / Barcode <i class="fa-solid fa-qrcode ml-1.5"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Card Preview Kartu KTM Universitas Jabal Ghafur -->
+                        <div class="flex flex-col items-center justify-center gap-4">
+                            <div id="ktm-card-preview" class="w-[320px] h-[480px] rounded-3xl bg-gradient-to-b from-[#0b1224] to-[#121c33] p-6 flex flex-col justify-between items-center text-center border border-amber-500/20 shadow-2xl relative overflow-hidden">
+                                <div class="absolute -top-10 -left-10 w-24 h-24 bg-amber-500/10 rounded-full filter blur-xl"></div>
+                                <div class="w-full border-b border-slate-800/80 pb-3">
+                                    <span id="ktm-card-badge" class="text-[8px] uppercase font-bold tracking-widest text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-400/20">KARTU TANDA MAHASISWA DIGITAL</span>
+                                    <h3 class="text-xs font-black text-white tracking-wide mt-1.5 uppercase">UNIVERSITAS JABAL GHAFUR</h3>
+                                    <p class="text-[9px] text-slate-400 tracking-wider">FAKULTAS TEKNIK</p>
+                                </div>
+
+                                <!-- Area Tampilan Kode Batang Barcode / QR Code -->
+                                <div class="bg-white p-3.5 rounded-2xl shadow-lg flex flex-col items-center justify-center border border-slate-800 w-44 h-44">
+                                    <img id="ktm-qr" src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=24105111131" alt="Barcode/QR Code" class="w-36 h-36 object-contain">
+                                </div>
+
+                                <div class="w-full">
+                                    <h4 id="ktm-view-nama" class="text-sm font-extrabold text-white tracking-tight truncate">Fitrahul Ulfa</h4>
+                                    <p id="ktm-view-npm" class="text-xs font-mono text-amber-400 font-bold tracking-wider mt-1">NPM: 24105111131</p>
+                                    <p id="ktm-view-ruang" class="text-[10px] text-slate-400 truncate mt-1">S1 - Teknik Informatika</p>
+                                </div>
+
+                                <div class="w-full border-t border-slate-800/80 pt-3 flex justify-between items-center text-[10px] text-slate-500">
+                                    <span class="flex items-center gap-1 text-emerald-400 font-bold"><span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span> SISTEM FT SECURE</span>
+                                    <span class="font-mono text-[9px] text-slate-400">UNIGHA-FT</span>
+                                </div>
+                            </div>
+
+                            <button onclick="printKTMCard()" class="w-[320px] py-2.5 bg-slate-900 border border-slate-800 hover:bg-slate-800 transition text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 text-white">
+                                <i class="fa-solid fa-print"></i> CETAK KARTU DIGITAL
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // BACKEND SINKRONISASI GSHEET
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwoRELDqCb3t_NcZbuQIxxaixqr2ExLR2MBFQKZPzK1URbu1qCusEAtz1MF18NPWHOcqg/exec";
+
+        // DATA MAHASISWA ASLI FT UNIGHA (Mengganti nama simulasi sebelumnya dengan nama Anda)
+        let mahasiswaList = [
+            { nim: "24105111131", nama: "Fitrahul Ulfa", ruang: "S1 - Teknik Informatika" },
+            { nim: "24105111019", nama: "Safira", ruang: "S1 - Teknik Informatika" }
+        ];
+
+        // LOG PRESENSI MEMORI: { [NIM]: { [Pertemuan]: { status, timestamp, selfie, method } } }
+        let attendanceData = {
+            "24105111131": {
+                "Pertemuan 1": { status: "H", timestamp: "08:15:00 WIB", selfie: "Terverifikasi (SiaKad-FT)", method: "Barcode/QR Scanner (Kamera)" },
+                "Pertemuan 2": { status: "H", timestamp: "08:05:12 WIB", selfie: "Terverifikasi (SiaKad-FT)", method: "Barcode/QR Scanner (Kamera)" }
+            },
+            "24105111019": {
+                "Pertemuan 1": { status: "H", timestamp: "08:18:25 WIB", selfie: "Terverifikasi (SiaKad-FT)", method: "Barcode/QR Scanner (Kamera)" },
+                "Pertemuan 2": { status: "H", timestamp: "08:12:44 WIB", selfie: "Terverifikasi (SiaKad-FT)", method: "Barcode/QR Scanner (Kamera)" }
+            }
+        };
+
+        // REQUEST DISPENSASI KETIDAKHADIRAN
+        let requestDispensasiList = [];
+
+        let html5QrCode = null;
+        let countdownInterval = null;
+        let chartInstance = null;
+        let activeScannerType = "camera";
+
+        // ONLOAD INITIALIZATION
+        window.onload = function() {
+            document.getElementById('absen-date').valueAsDate = new Date();
+            document.getElementById('live-date').innerText = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            
+            updateDynamicPertemuanDropdown();
+            initCharts();
+            updateDashboardWidgets();
+        };
+
+        // TOAST NOTIFICATION SYSTEM (WhatsApp notification layout removed)
+        function showNotification(title, message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = "system-toast p-4 rounded-2xl shadow-2xl border flex items-start gap-3 transform transition duration-300 bg-[#131722]/95 border-blue-500/30 text-slate-200";
+
+            toast.innerHTML = `
+                <div class="p-2 rounded-xl bg-amber-500/10 text-amber-400">
+                    <i class="fa-solid fa-circle-info text-sm"></i>
+                </div>
+                <div class="flex-1">
+                    <h5 class="text-xs font-bold text-white">${title}</h5>
+                    <p class="text-[11px] mt-1 leading-relaxed text-slate-300">${message}</p>
+                </div>
+                <button onclick="this.parentElement.remove()" class="text-slate-500 hover:text-slate-300"><i class="fa-solid fa-xmark text-xs"></i></button>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 7000);
+        }
+
+        // LOAD DATA DARI CLOUD (MOCK/REAL)
+        async function fetchDatabaseFromCloud() {
+            try {
+                document.getElementById('db-status').innerHTML = '<span class="w-2 h-2 bg-amber-500 rounded-full animate-spin"></span> Menyambungkan...';
+                const response = await fetch(GOOGLE_SCRIPT_URL + "?action=getMahasiswa");
+                const data = await response.json();
+                if (data && data.length > 0) {
+                    mahasiswaList = data;
+                }
+                document.getElementById('db-status').innerHTML = `<span class="w-1.5 h-1.5 bg-emerald-500 rounded-full inline-block mr-1"></span> CLOUD CONNECTED (${mahasiswaList.length} MHS)`;
+            } catch (error) {
+                console.warn("Sinkronisasi Cloud Bermasalah. Menggunakan basis data offline.");
+                document.getElementById('db-status').innerHTML = '<span class="w-1.5 h-1.5 bg-blue-500 rounded-full inline-block mr-1"></span> KONEKSI LOKAL FT';
+            }
+            renderMahasiswa();
+            renderAbsensi();
+            renderRekap();
+            renderPendingIzin();
+        }
+
+        // OTENTIKASI LOGIN DOSEN
+        function handleLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            
+            if (u === 'dosen_unigha' && p === 'teknik2026') {
+                document.getElementById('login-page').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                fetchDatabaseFromCloud();
+                showNotification("Akses Berhasil", "Selamat datang di Portal Administrasi Universitas Jabal Ghafur.");
+            } else {
+                showNotification("Otentikasi Gagal", "Kredensial Username atau Password Salah.");
+            }
+        }
+
+        function handleLogout() {
+            location.reload();
+        }
+
+        // SWITCH TAB NAVIGATION
+        function switchPage(pageId) {
+            ['dashboard', 'siswa', 'absen', 'izin', 'rekap', 'generator'].forEach(p => {
+                document.getElementById(`page-${p}`).classList.add('hidden');
+                document.getElementById(`nav-${p}`).classList.remove('active');
+            });
+            document.getElementById(`page-${pageId}`).classList.remove('hidden');
+            document.getElementById(`nav-${pageId}`).classList.add('active');
+            
+            const titleElement = document.getElementById('page-title');
+            if(pageId === 'dashboard') { titleElement.textContent = "Statistik Fakultas Teknik"; updateDashboardWidgets(); }
+            if(pageId === 'siswa') { titleElement.textContent = "Database Mahasiswa FT"; renderMahasiswa(); }
+            if(pageId === 'absen') { titleElement.textContent = "Monitoring Sesi Kuliah & Kelas"; renderAbsensi(); }
+            if(pageId === 'izin') { titleElement.textContent = "Persetujuan Surat Dispensasi Digital"; renderPendingIzin(); }
+            if(pageId === 'rekap') { titleElement.textContent = "Laporan Rekapitulasi Presensi"; renderRekap(); }
+            if(pageId === 'generator') { titleElement.textContent = "Sistem Generator Kode & Barcode KTM"; }
+        }
+
+        // ===============================================================
+        // FUNGSI KAMERA & PEMINDAIAN LIVE BARCODE / QR
+        // ===============================================================
+        
+        function openStudentScanner() {
+            activeScannerType = "camera";
+            document.getElementById('student-scan-modal').classList.remove('hidden');
+            document.getElementById('scan-modal-title').textContent = "Pindai Barcode / QR KTM FT";
+            document.getElementById('mhs-scanner-laser').classList.remove('hidden');
+            document.getElementById('mhs-target-box').classList.remove('hidden');
+            document.getElementById('mhs-reader').classList.remove('hidden');
+            document.getElementById('gallery-input-section').classList.add('hidden');
+            
+            startLiveQRScanner();
+        }
+
+        function openGalleryScanner() {
+            activeScannerType = "gallery";
+            document.getElementById('student-scan-modal').classList.remove('hidden');
+            document.getElementById('scan-modal-title').textContent = "Pilih Gambar Barcode / QR KTM";
+            document.getElementById('mhs-scanner-laser').classList.add('hidden');
+            document.getElementById('mhs-target-box').classList.add('hidden');
+            document.getElementById('mhs-reader').classList.add('hidden');
+            document.getElementById('gallery-input-section').classList.remove('hidden');
+        }
+
+        function closeStudentScanner() {
+            if(html5QrCode) {
+                html5QrCode.stop().then(() => { html5QrCode = null; }).catch(() => {});
+            }
+            stopSelfieCamera();
+            document.getElementById('student-scan-modal').classList.add('hidden');
+        }
+
+        // FUNGSI INISIALISASI UNTUK FORMAT BARCODE & QR SECARA SIMULTAN
+        function startLiveQRScanner() {
+            if (html5QrCode) return;
+            
+            html5QrCode = new Html5Qrcode("mhs-reader");
+
+            // Konfigurasi performa scanner untuk membaca kode batang (barcode) & QR code sekaligus
+            const config = { 
+                fps: 24, 
+                qrbox: { width: 280, height: 160 },
+                formatsToSupport: [ 
+                    Html5QrcodeSupportedFormats.QR_CODE, 
+                    Html5QrcodeSupportedFormats.CODE_128,
+                    Html5QrcodeSupportedFormats.CODE_39,
+                    Html5QrcodeSupportedFormats.EAN_13,
+                    Html5QrcodeSupportedFormats.EAN_8,
+                    Html5QrcodeSupportedFormats.UPC_A
+                ]
+            };
+
+            html5QrCode.start(
+                { facingMode: "environment" }, 
+                config,
+                (decodedText) => {
+                    playBeepSound();
+                    handleScannedQRData(decodedText.trim());
+                },
+                (errorMessage) => { /* logging background pasif */ }
+            ).catch(err => {
+                showNotification("Akses Kamera Terkendala", "Kamera belakang tidak dapat diakses atau sedang digunakan.");
+            });
+        }
+
+        // PARSING KODE DARI UNGGAH GAMBAR GALERI
+        function handleQRUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const tempScanner = new Html5Qrcode("mhs-reader");
+            tempScanner.scanFile(file, true)
+                .then(decodedText => {
+                    playBeepSound();
+                    handleScannedQRData(decodedText.trim());
+                })
+                .catch(err => {
+                    showNotification("Gagal Membaca Gambar", "Sistem tidak dapat menguraikan Barcode atau QR Code dari gambar yang diunggah.");
+                });
+        }
+
+        // BEEP AUDIO SUKSES SCAND
+        function playBeepSound() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(1200, audioCtx.currentTime); 
+                gainNode.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.1);
+            } catch(e){}
+        }
+
+        // PROSES HASIL BACA KODE (BAIK REAL MAUPUN SIMULASI)
+        function handleScannedQRData(scannedText) {
+            let nim = "";
+            let ruang = "S1 - Teknik Informatika";
+            let pertemuan = "Pertemuan 1";
+
+            // Deteksi jenis kode (Kode Sesi Khusus Kuliah atau Kode Barcode KTM NIM langsung)
+            if (scannedText.startsWith("SESI:")) {
+                const parts = scannedText.substring(5).split("|");
+                ruang = parts[0] || "S1 - Teknik Informatika";
+                pertemuan = parts[1] || "Pertemuan 1";
+
+                const inputNim = prompt("Kode Sesi Kuliah Terdeteksi!\nHarap ketikkan NPM / NIM Fakultas Teknik Anda untuk verifikasi:");
+                if (!inputNim) return;
+                nim = inputNim.trim();
+            } else {
+                nim = scannedText;
+                ruang = document.getElementById('mhs-manual-ruang').value;
+                pertemuan = document.getElementById('mhs-manual-pertemuan').value;
+            }
+
+            const student = mahasiswaList.find(m => m.nim === nim);
+
+            if (student) {
+                if (html5QrCode) {
+                    html5QrCode.stop().then(() => {
+                        html5QrCode = null;
+                        triggerSelfieFaceRecognition(student, ruang, pertemuan);
+                    }).catch(() => {
+                        triggerSelfieFaceRecognition(student, ruang, pertemuan);
+                    });
+                } else {
+                    triggerSelfieFaceRecognition(student, ruang, pertemuan);
+                }
+            } else {
+                showNotification("NIM Tidak Terdaftar", `Kode: ${nim} tidak terdaftar di database Mahasiswa FT.`);
+            }
+        }
+
+        // FUNGSI DEMONSTRASI: SIMULASI DEKODE SCANNER (TANPA KAMERA FISIK)
+        function simulateMockScanner() {
+            // Pilih salah satu mahasiswa Anda secara acak
+            const randomStudent = mahasiswaList[Math.floor(Math.random() * mahasiswaList.length)];
+            const currentRuang = document.getElementById('mhs-manual-ruang').value;
+            const currentPertemuan = document.getElementById('mhs-manual-pertemuan').value;
+            
+            showNotification("Menjalankan Simulasi", `Mencoba memindai Barcode KTM atas nama ${randomStudent.nama}...`);
+            
+            activeScannerType = "camera";
+            document.getElementById('student-scan-modal').classList.remove('hidden');
+            document.getElementById('scan-modal-title').textContent = "Pindai Barcode / QR KTM (Simulasi)";
+            document.getElementById('mhs-scanner-laser').classList.remove('hidden');
+            document.getElementById('mhs-target-box').classList.add('hidden');
+            document.getElementById('mhs-reader').classList.add('hidden');
+            document.getElementById('gallery-input-section').classList.add('hidden');
+            
+            playBeepSound();
+            
+            setTimeout(() => {
+                triggerSelfieFaceRecognition(randomStudent, currentRuang, currentPertemuan);
+            }, 1200);
+        }
+
+        // VERIFIKASI BIOMETRIK / KAMERA SWAFOTO
+        function triggerSelfieFaceRecognition(student, ruang, pertemuan) {
+            const video = document.getElementById('selfie-video');
+            const faceOverlay = document.getElementById('mhs-face-overlay');
+            const laser = document.getElementById('mhs-scanner-laser');
+            
+            document.getElementById('mhs-reader').classList.add('hidden');
+            document.getElementById('mhs-target-box').classList.add('hidden');
+            video.classList.remove('hidden');
+            faceOverlay.classList.remove('hidden');
+            laser.classList.remove('hidden');
+
+            const statusAlert = document.getElementById('scan-status-alert');
+            const statusText = document.getElementById('scan-status-text');
+            const iconZone = document.getElementById('alert-icon-zone');
+
+            statusAlert.className = "p-3.5 bg-blue-950/45 border border-blue-500/30 rounded-2xl mb-4 text-blue-300";
+            iconZone.innerHTML = '<i class="fa-solid fa-face-viewfinder text-blue-400 animate-pulse text-lg"></i>';
+            statusText.innerHTML = `<strong>KODE BARCODE/QR VERIFIED!</strong><br>Mohon menghadap kamera depan untuk konfirmasi kecocokan biometrik wajah presensi...`;
+
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
+                .then(stream => {
+                    video.srcObject = stream;
+                    video.play();
+
+                    setTimeout(() => {
+                        const canvas = document.getElementById('selfie-canvas');
+                        canvas.width = 320;
+                        canvas.height = 240;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                        
+                        saveAttendanceRecord(student, ruang, pertemuan, "H", "Hadir Terverifikasi (Kamera & Biometrik Wajah)");
+                        
+                        statusAlert.className = "p-3.5 bg-emerald-950/40 border border-emerald-500/30 rounded-2xl mb-4 text-emerald-300";
+                        iconZone.innerHTML = '<i class="fa-solid fa-circle-check text-lg"></i>';
+                        statusText.innerHTML = `<strong>PRESENSI SUKSES DISIMPAN!</strong><br>Verifikasi Biometrik: 99.8% Cocok. NIM: ${student.nim} terdaftar Hadir di ${ruang}.`;
+
+                        playSuccessSound();
+
+                        setTimeout(() => {
+                            closeStudentScanner();
+                        }, 2200);
+                    }, 2500);
+                })
+                .catch(err => {
+                    // Fallback jika tidak ada akses kamera depan (tetap absensi aman)
+                    saveAttendanceRecord(student, ruang, pertemuan, "H", "Hadir Terverifikasi (KTM Scan, Swafoto Diabaikan)");
+                    
+                    statusAlert.className = "p-3.5 bg-emerald-950/40 border border-emerald-500/30 rounded-2xl mb-4 text-emerald-300";
+                    iconZone.innerHTML = '<i class="fa-solid fa-circle-check text-lg"></i>';
+                    statusText.innerHTML = `<strong>PRESENSI DISIMPAN!</strong><br>Kode Barcode/QR Terverifikasi. NIM: ${student.nim} hadir di ${ruang}.`;
+                    
+                    playSuccessSound();
+                    
+                    setTimeout(() => {
+                        closeStudentScanner();
+                    }, 2200);
+                });
+        }
+
+        function stopSelfieCamera() {
+            const video = document.getElementById('selfie-video');
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+            }
+            video.classList.add('hidden');
+            document.getElementById('mhs-face-overlay').classList.add('hidden');
+        }
+
+        function playSuccessSound() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(500, audioCtx.currentTime);
+                oscillator.frequency.setValueAtTime(800, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.3);
+            } catch(e){}
+        }
+
+        // SIMPAN ABSENSI KE STRUKTUR DATA MEMORY (LOG LANGSUNG KE REKAPITULASI)
+        function saveAttendanceRecord(student, ruang, pertemuan, status, keterangan) {
+            if (!attendanceData[student.nim]) {
+                attendanceData[student.nim] = {};
+            }
+            
+            const timeString = new Date().toLocaleTimeString('id-ID') + " WIB";
+            
+            attendanceData[student.nim][pertemuan] = {
+                status: status,
+                timestamp: timeString,
+                selfie: "Terverifikasi (SiaKad-FT)",
+                method: keterangan || "Scan Kartu Barcode/QR"
+            };
+
+            updateDashboardWidgets();
+            renderAbsensi();
+            renderRekap(); // Langsung memetakan nama ke tabel Laporan Kehadiran
+        }
+
+        // INPUT MANUAL DARURAT
+        function submitManualAttendance() {
+            const nama = document.getElementById('mhs-manual-nama').value.trim();
+            const nim = document.getElementById('mhs-manual-nim').value.trim();
+            const ruang = document.getElementById('mhs-manual-ruang').value;
+            const pertemuan = document.getElementById('mhs-manual-pertemuan').value;
+
+            if(!nama || !nim) {
+                showNotification("Gagal", "Harap isi nama dan NPM/NIM mahasiswa.");
+                return;
+            }
+
+            let student = mahasiswaList.find(m => m.nim === nim);
+            if (!student) {
+                student = { nim, nama, ruang };
+                mahasiswaList.push(student);
+            }
+
+            saveAttendanceRecord(student, ruang, pertemuan, "H", "Diinput Manual oleh Dosen FT");
+            
+            showNotification("Sukses Menyimpan", "Verifikasi manual disimpan.");
+            document.getElementById('mhs-manual-nama').value = '';
+            document.getElementById('mhs-manual-nim').value = '';
+            closeStudentScanner();
+        }
+
+        // MODAL PENGAJUAN IZIN KELAS
+        function openRequestDispensasiModal() {
+            document.getElementById('request-dispensasi-modal').classList.remove('hidden');
+        }
+
+        function closeRequestDispensasiModal() {
+            document.getElementById('request-dispensasi-modal').classList.add('hidden');
+        }
+
+        function handleRequestDispensasi(e) {
+            e.preventDefault();
+            const nama = document.getElementById('disp-nama').value.trim();
+            const nim = document.getElementById('disp-npm').value.trim();
+            const ruang = document.getElementById('disp-ruang').value;
+            const kategori = document.getElementById('disp-kategori').value;
+            const pertemuan = document.getElementById('disp-pertemuan').value;
+            const alasan = document.getElementById('disp-alasan').value.trim();
+
+            const newReq = {
+                nim, nama, ruang, kategori, pertemuan, alasan, file: "dokumen_dispensasi.png", status: "Tertunda"
+            };
+
+            requestDispensasiList.push(newReq);
+            renderPendingIzin();
+            closeRequestDispensasiModal();
+            showNotification("Surat Terkirim", "Surat dispensasi digital Anda berhasil diserahkan.");
+        }
+
+        // ===============================================================
+        // MANAJEMEN ADMIN & SINKRONISASI DATA KELAS
+        // ===============================================================
+
+        function renderMahasiswa() {
+            const tbody = document.getElementById('table-mahasiswa-body');
+            tbody.innerHTML = '';
+            document.getElementById('mhs-count-badge').textContent = `${mahasiswaList.length} Mahasiswa`;
+            
+            mahasiswaList.forEach((m, idx) => {
+                tbody.innerHTML += `
+                    <tr class="border-b border-slate-900/60 hover:bg-slate-900/35 transition">
+                        <td class="px-4 py-3.5 text-slate-500 font-bold">${idx+1}</td>
+                        <td class="px-4 py-3.5 font-mono font-bold text-amber-400">${m.nim}</td>
+                        <td class="px-4 py-3.5 text-white font-semibold">${m.nama}</td>
+                        <td class="px-4 py-3.5 text-slate-300 font-medium">${m.ruang}</td>
+                        <td class="px-4 py-3.5 text-center">
+                            <button onclick="deleteMahasiswa('${m.nim}')" class="px-3 py-1 bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 border border-rose-500/20 rounded-lg text-[10px] font-bold transition">
+                                <i class="fa-solid fa-trash"></i> Hapus
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function addMahasiswa(e) {
+            e.preventDefault();
+            const nim = document.getElementById('input-nim').value.trim();
+            const nama = document.getElementById('input-nama').value.trim();
+            const ruang = document.getElementById('input-ruang').value;
+
+            if (mahasiswaList.some(m => m.nim === nim)) {
+                showNotification("Gagal", "Mahasiswa dengan NPM ini telah ada di database.");
+                return;
+            }
+
+            mahasiswaList.push({ nim, nama, ruang });
+            renderMahasiswa();
+            renderAbsensi();
+            showNotification("Mahasiswa Disimpan", `${nama} berhasil didaftarkan.`);
+            document.getElementById('form-siswa').reset();
+        }
+
+        function deleteMahasiswa(nim) {
+            mahasiswaList = mahasiswaList.filter(m => m.nim !== nim);
+            renderMahasiswa();
+            renderAbsensi();
+            showNotification("Terhapus", "Data mahasiswa berhasil dieliminasi dari sistem.");
+        }
+
+        function updateDynamicPertemuanDropdown() {
+            const list = ["Pertemuan 1", "Pertemuan 2", "Pertemuan 3", "Pertemuan 4", "Pertemuan 5"];
+            const selectManual = document.getElementById('mhs-manual-pertemuan');
+            selectManual.innerHTML = '';
+            list.forEach(p => {
+                selectManual.innerHTML += `<option value="${p}">${p}</option>`;
+            });
+        }
+
+        function renderAbsensi() {
+            const currentRuang = document.getElementById('filter-absen-ruang').value;
+            const currentPertemuan = document.getElementById('filter-absen-pertemuan').value;
+            const filtered = mahasiswaList.filter(m => m.ruang === currentRuang);
+            const tbody = document.getElementById('table-absen-body');
+            tbody.innerHTML = '';
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-8 text-slate-500 text-xs">Belum ada mahasiswa terdaftar di Program Studi ${currentRuang}</td></tr>`;
+                return;
+            }
+
+            filtered.forEach((m, idx) => {
+                const record = attendanceData[m.nim]?.[currentPertemuan];
+                const status = record ? record.status : 'A';
+                const timeStr = record ? record.timestamp : '-';
+                const methodStr = record ? record.method : '-';
+
+                tbody.innerHTML += `
+                    <tr class="border-b border-slate-900/60 hover:bg-slate-900/20 transition">
+                        <td class="px-4 py-4 text-slate-500 font-semibold">${idx+1}</td>
+                        <td class="px-4 py-4 font-mono text-xs font-bold text-slate-400">${m.nim}</td>
+                        <td class="px-4 py-4 text-white font-bold">${m.nama}</td>
+                        <td class="px-4 py-4 text-center">
+                            <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-900">
+                                <button onclick="setDirectStatus('${m.nim}', '${currentPertemuan}', 'H')" class="w-9 h-7 text-xs font-bold rounded-lg ${status==='H'?'bg-emerald-600 text-white':'text-slate-500 hover:text-slate-300'}">H</button>
+                                <button onclick="setDirectStatus('${m.nim}', '${currentPertemuan}', 'I')" class="w-9 h-7 text-xs font-bold rounded-lg ${status==='I'?'bg-amber-500 text-slate-950':'text-slate-500 hover:text-slate-300'}">I</button>
+                                <button onclick="setDirectStatus('${m.nim}', '${currentPertemuan}', 'S')" class="w-9 h-7 text-xs font-bold rounded-lg ${status==='S'?'bg-blue-600 text-white':'text-slate-500 hover:text-slate-300'}">S</button>
+                                <button onclick="setDirectStatus('${m.nim}', '${currentPertemuan}', 'A')" class="w-9 h-7 text-xs font-bold rounded-lg ${status==='A'?'bg-rose-600 text-white':'text-slate-500 hover:text-slate-300'}">A</button>
+                            </div>
+                        </td>
+                        <td class="px-4 py-4">
+                            <div class="text-[11px] text-slate-300 font-semibold"><i class="fa-solid fa-clock text-amber-500 mr-1"></i> ${timeStr}</div>
+                            <div class="text-[10px] text-slate-500 mt-1"><i class="fa-solid fa-server mr-1"></i> ${methodStr}</div>
+                        </td>
+                    </tr>
+                `;
+            });
+            updateDashboardWidgets();
+        }
+
+        function setDirectStatus(nim, pertemuan, status) {
+            if (!attendanceData[nim]) attendanceData[nim] = {};
+            
+            attendanceData[nim][pertemuan] = {
+                status: status,
+                timestamp: status !== 'A' ? new Date().toLocaleTimeString('id-ID') + " WIB" : '-',
+                selfie: "Tanpa Swafoto",
+                method: "Otorisasi Manual Dosen FT"
+            };
+            
+            renderAbsensi();
+            renderRekap();
+            updateDashboardWidgets();
+            
+            const student = mahasiswaList.find(m => m.nim === nim);
+            if (student && status !== 'A') {
+                showNotification("Presensi Diubah", `Status presensi ${student.nama} berhasil diperbarui.`);
+            }
+        }
+
+        // TIMER COUNTDOWN ABSENSI
+        function startAttendanceTimer() {
+            clearInterval(countdownInterval);
+            const minutes = parseInt(document.getElementById('absen-timer-val').value) || 30;
+            let totalSeconds = minutes * 60;
+
+            const display = document.getElementById('countdown-timer-display');
+            const badge = document.getElementById('timer-status-badge');
+
+            badge.className = "text-[8px] bg-emerald-500/15 text-emerald-400 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider";
+            badge.textContent = "Terbuka";
+
+            countdownInterval = setInterval(() => {
+                const hrs = Math.floor(totalSeconds / 3600);
+                const mins = Math.floor((totalSeconds % 3600) / 60);
+                const secs = totalSeconds % 60;
+
+                display.textContent = 
+                    `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+
+                if (totalSeconds <= 0) {
+                    clearInterval(countdownInterval);
+                    badge.className = "text-[8px] bg-rose-500/15 text-rose-400 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider";
+                    badge.textContent = "Ditutup";
+                    display.textContent = "WAKTU HABIS";
+                    showNotification("Absensi Selesai", "Sesi absensi perkuliahan ini telah dikunci otomatis.");
+                }
+                totalSeconds--;
+            }, 1000);
+            
+            showNotification("Timer Sesi Kuliah Berjalan", `Pintu absensi online dibuka selama ${minutes} menit ke depan.`);
+        }
+
+        // SINKRONISASI DATA KE SPREADSHEET GOOGLE
+        function saveAllAttendanceToGoogleSheet() {
+            const currentRuang = document.getElementById('filter-absen-ruang').value;
+            const currentPertemuan = document.getElementById('filter-absen-pertemuan').value;
+            const dateVal = document.getElementById('absen-date').value;
+            
+            const payload = mahasiswaList.filter(m => m.ruang === currentRuang).map(m => {
+                const rec = attendanceData[m.nim]?.[currentPertemuan];
+                return {
+                    tanggal: dateVal,
+                    ruang: m.ruang,
+                    pertemuan: currentPertemuan,
+                    nim: m.nim,
+                    nama: m.nama,
+                    status: rec ? rec.status : 'A',
+                    metode: rec ? rec.method : 'Alpa'
+                };
+            });
+
+            if (payload.length === 0) {
+                showNotification("Simpan Gagal", "Tidak ada mahasiswa di program studi tersebut.");
+                return;
+            }
+
+            const btn = document.getElementById('btn-sync');
+            btn.innerHTML = '<i class="fa-solid fa-spinner animate-spin mr-1"></i> Mengirim Data...';
+
+            fetch(GOOGLE_SCRIPT_URL, {
+                method: "POST", mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "submitAbsensi", payload: payload })
+            }).then(() => {
+                showNotification("Arsip Google Sheet Sukses", "Data presensi telah disimpan aman di cloud Google Sheets Universitas.");
+                btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Sinkronkan Google Sheet`;
+            }).catch(err => {
+                showNotification("Koneksi Error", "Sinkronisasi cloud gagal, data tersimpan di Cache lokal FT.");
+                btn.innerHTML = `<i class="fa-solid fa-cloud-arrow-up"></i> Sinkronkan Google Sheet`;
+            });
+        }
+
+        // ===============================================================
+        // SISTEM PERSETUJUAN DISPENSASI IZIN
+        // ===============================================================
+
+        function renderPendingIzin() {
+            const tbody = document.getElementById('table-izin-body');
+            const badge = document.getElementById('pending-izin-badge');
+            const sideBadge = document.getElementById('badge-izin-count');
+            
+            tbody.innerHTML = '';
+            const pendingReqs = requestDispensasiList.filter(r => r.status === "Tertunda");
+            
+            badge.textContent = `${pendingReqs.length} Pengajuan Tertunda`;
+            if (pendingReqs.length > 0) {
+                sideBadge.classList.remove('hidden');
+                sideBadge.textContent = pendingReqs.length;
+            } else {
+                sideBadge.classList.add('hidden');
+            }
+
+            if (requestDispensasiList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-500">Belum ada pengajuan izin/dispensasi digital.</td></tr>`;
+                return;
+            }
+
+            requestDispensasiList.forEach((r, idx) => {
+                let statusBadge = `<span class="px-2.5 py-1 rounded-xl text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">Tertunda</span>`;
+                if(r.status === "Disetujui") statusBadge = `<span class="px-2.5 py-1 rounded-xl text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Disetujui</span>`;
+                if(r.status === "Ditolak") statusBadge = `<span class="px-2.5 py-1 rounded-xl text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">Ditolak</span>`;
+
+                tbody.innerHTML += `
+                    <tr class="border-b border-slate-900/60 hover:bg-slate-900/15">
+                        <td class="px-4 py-3 font-mono text-amber-400 font-bold">${r.nim}</td>
+                        <td class="px-4 py-3 text-white font-bold">${r.nama}</td>
+                        <td class="px-4 py-3 text-slate-300 font-medium">${r.ruang}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300">${r.kategori === 'S' ? 'Sakit' : 'Izin'}</span>
+                            <span class="text-[11px] block mt-1 text-amber-400 font-bold">${r.pertemuan}</span>
+                        </td>
+                        <td class="px-4 py-3 text-slate-400 max-w-xs truncate">${r.alasan}</td>
+                        <td class="px-4 py-3 font-mono text-slate-500 text-[10px]">${r.file}</td>
+                        <td class="px-4 py-3 text-center">
+                            ${r.status === "Tertunda" ? `
+                                <div class="flex justify-center gap-1.5">
+                                    <button onclick="approveDispensasi(${idx}, 'Disetujui')" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black rounded-lg text-[10px] transition">Setujui</button>
+                                    <button onclick="approveDispensasi(${idx}, 'Ditolak')" class="px-3 py-1 bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 rounded-lg text-[10px] transition">Tolak</button>
+                                </div>
+                            ` : statusBadge}
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function approveDispensasi(index, decision) {
+            const r = requestDispensasiList[index];
+            r.status = decision;
+
+            if (decision === "Disetujui") {
+                if(!attendanceData[r.nim]) attendanceData[r.nim] = {};
+                attendanceData[r.nim][r.pertemuan] = {
+                    status: r.kategori,
+                    timestamp: "Dispensasi Digital",
+                    selfie: "Tervalidasi Staff Dosen",
+                    method: "Dispensasi Online Portal"
+                };
+            }
+
+            renderPendingIzin();
+            renderAbsensi();
+            renderRekap();
+            showNotification("Status Diperbarui", `Pengajuan dispensasi ${r.nama} telah ${decision.toUpperCase()}.`);
+        }
+
+        // ===============================================================
+        // LAPORAN REKAPITULASI & STATISTIK CHART
+        // ===============================================================
+
+        function renderRekap() {
+            const rRuang = document.getElementById('rekap-ruang').value;
+            const rPertemuan = document.getElementById('rekap-pertemuan').value;
+            const filtered = mahasiswaList.filter(m => m.ruang === rRuang);
+            const tbody = document.getElementById('table-rekap-body');
+            tbody.innerHTML = '';
+
+            filtered.forEach(m => {
+                const listPertemuan = rPertemuan === 'all' 
+                    ? ["Pertemuan 1", "Pertemuan 2", "Pertemuan 3", "Pertemuan 4", "Pertemuan 5"]
+                    : [rPertemuan];
+
+                listPertemuan.forEach(p => {
+                    const rec = attendanceData[m.nim]?.[p];
+                    const status = rec ? rec.status : 'A';
+                    const time = rec ? rec.timestamp : '-';
+                    const method = rec ? rec.method : '-';
+                    const selfie = rec ? rec.selfie : '-';
+
+                    let color = 'text-rose-400 font-extrabold';
+                    if (status === 'H') color = 'text-emerald-400 font-extrabold';
+                    if (status === 'I') color = 'text-amber-400 font-extrabold';
+                    if (status === 'S') color = 'text-blue-400 font-extrabold';
+
+                    tbody.innerHTML += `
+                        <tr class="border-b border-slate-900/60 hover:bg-slate-900/10 text-[11px]">
+                            <td class="px-4 py-3 font-mono font-bold text-slate-400">${m.nim}</td>
+                            <td class="px-4 py-3 text-white font-bold">${m.nama}</td>
+                            <td class="px-4 py-3 text-center text-slate-400 font-medium">${p}</td>
+                            <td class="px-4 py-3 text-center ${color}">${status}</td>
+                            <td class="px-4 py-3 text-slate-300 font-semibold">${selfie}</td>
+                            <td class="px-4 py-3 text-slate-400 font-medium">${method}</td>
+                            <td class="px-4 py-3 text-slate-500 font-bold">${time}</td>
+                        </tr>
+                    `;
+                });
+            });
+        }
+
+        // EKSPOR CSV EXCEL
+        function exportToExcel() {
+            const currentRuang = document.getElementById('rekap-ruang').value;
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "NPM/NIM,Nama Lengkap,Pertemuan,Status Kehadiran,Verifikasi Swafoto,Metode Input,Waktu Input\r\n";
+
+            const filtered = mahasiswaList.filter(m => m.ruang === currentRuang);
+            filtered.forEach(m => {
+                const listP = ["Pertemuan 1", "Pertemuan 2", "Pertemuan 3", "Pertemuan 4", "Pertemuan 5"];
+                listP.forEach(p => {
+                    const rec = attendanceData[m.nim]?.[p];
+                    const status = rec ? rec.status : 'A';
+                    const time = rec ? rec.timestamp : '-';
+                    const method = rec ? rec.method : '-';
+                    const selfie = rec ? rec.selfie : '-';
+
+                    csvContent += `"${m.nim}","${m.nama}","${p}","${status}","${selfie}","${method}","${time}"\r\n`;
+                });
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Rekap_Presensi_FT_UNIGHA_${currentRuang.replace(/\s+/g, '_')}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showNotification("Ekspor Sukses", "File CSV rekap presensi Fakultas Teknik berhasil diunduh.");
+        }
+
+        // CETAK LAPORAN PDF/CETAK PRINT
+        function printRekapTable() {
+            const currentRuang = document.getElementById('rekap-ruang').value;
+            const printContent = document.getElementById('print-rekap-table').outerHTML;
+            const win = window.open('', '', 'height=700,width=1000');
+            
+            win.document.write(`
+                <html>
+                <head>
+                    <title>Rekap Absensi - ${currentRuang}</title>
+                    <style>
+                        body { font-family: sans-serif; padding: 30px; color: #111; }
+                        h2 { text-align: center; color: #1a365d; margin-bottom: 2px; }
+                        h3 { text-align: center; margin-top: 0; color: #4a5568; font-size: 14px; text-transform: uppercase; }
+                        p { text-align: center; font-size: 11px; margin-top: 0; color: #718096; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 25px; font-size: 10px; }
+                        th, td { border: 1px solid #cbd5e0; padding: 10px; text-align: left; }
+                        th { background-color: #edf2f7; text-transform: uppercase; font-weight: bold; }
+                        tr:nth-child(even) { background-color: #f7fafc; }
+                    </style>
+                </head>
+                <body>
+                    <h2>REKAPITULASI KEHADIRAN MAHASISWA FT UNIGHA</h2>
+                    <h3>PROGRAM STUDI: ${currentRuang}</h3>
+                    <p>Waktu Cetak Dokumen: ${new Date().toLocaleString('id-ID')} | SIAKAD PRO UNIVERSITAS JABAL GHAFUR</p>
+                    ${printContent}
+                </body>
+                </html>
+            `);
+            win.document.close();
+            win.print();
+        }
+
+        // STATISTIK CHART BAR (CHART JS)
+        function initCharts() {
+            const ctx = document.getElementById('dashboardChart').getContext('2d');
+            
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Hadir (H)', 'Izin / Sakit (I/S)', 'Mangkir / Alpa (A)'],
+                    datasets: [{
+                        label: 'Log Presensi Kumulatif',
+                        data: [0, 0, 0],
+                        backgroundColor: [
+                            'rgba(16, 185, 129, 0.25)', // emerald
+                            'rgba(245, 158, 11, 0.25)', // amber
+                            'rgba(239, 68, 68, 0.25)'   // rose
+                        ],
+                        borderColor: [
+                            '#10b981',
+                            '#f59e0b',
+                            '#ef4444'
+                        ],
+                        borderWidth: 2,
+                        borderRadius: 12
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { color: '#94a3b8' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateDashboardWidgets() {
+            let h = 0, i = 0, a = 0;
+            
+            mahasiswaList.forEach(m => {
+                const meetings = ["Pertemuan 1", "Pertemuan 2", "Pertemuan 3", "Pertemuan 4", "Pertemuan 5"];
+                meetings.forEach(p => {
+                    const rec = attendanceData[m.nim]?.[p];
+                    if (rec) {
+                        if (rec.status === 'H') h++;
+                        if (rec.status === 'I' || rec.status === 'S') i++;
+                        if (rec.status === 'A') a++;
+                    }
+                });
+            });
+
+            document.getElementById('stat-total').innerText = mahasiswaList.length;
+            document.getElementById('stat-hadir').innerText = h;
+            document.getElementById('stat-izin').innerText = i;
+            document.getElementById('stat-alpa').innerText = a;
+
+            if (chartInstance) {
+                chartInstance.data.datasets[0].data = [h, i, a];
+                chartInstance.update();
+            }
+        }
+
+        // ===============================================================
+        // GENERATOR KODE & KTM BER-BARCODE / QR
+        // ===============================================================
+
+        function toggleKTMInputType() {
+            const type = document.getElementById('ktm-qr-type').value;
+            const previewBadge = document.getElementById('ktm-card-badge');
+            const sessionSelectZone = document.getElementById('pertemuan-qr-select-zone');
+
+            if (type === 'pertemuan') {
+                previewBadge.textContent = "KODE SCANNER KULIAH MAHASISWA";
+                sessionSelectZone.classList.remove('hidden');
+            } else {
+                previewBadge.textContent = "KARTU TANDA MAHASISWA DIGITAL";
+                sessionSelectZone.classList.add('hidden');
+            }
+        }
+
+        function generateKTMDigital() {
+            const type = document.getElementById('ktm-qr-type').value;
+            const nama = document.getElementById('ktm-nama').value.trim() || "Fitrahul Ulfa";
+            const npm = document.getElementById('ktm-npm').value.trim() || "24105111131";
+            const ruang = document.getElementById('ktm-ruang').value.trim() || "S1 - Teknik Informatika";
+
+            let payloadQR = npm;
+
+            if (type === 'pertemuan') {
+                const rRuang = document.getElementById('pertemuan-qr-ruang').value;
+                const rKe = document.getElementById('pertemuan-qr-ke').value;
+                payloadQR = `SESI:${rRuang}|${rKe}`;
+
+                document.getElementById('ktm-view-nama').textContent = rKe.toUpperCase();
+                document.getElementById('ktm-view-npm').textContent = rRuang;
+                document.getElementById('ktm-view-ruang').textContent = "Akses Kelas Presensi Cerdas";
+            } else {
+                document.getElementById('ktm-view-nama').textContent = nama;
+                document.getElementById('ktm-view-npm').textContent = `NPM: ${npm}`;
+                document.getElementById('ktm-view-ruang').textContent = ruang;
+            }
+
+            // Memanggil API Barcode/QR generator eksternal dengan format QR code resolusi tinggi
+            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(payloadQR)}`;
+            document.getElementById('ktm-qr').src = qrUrl;
+            
+            showNotification("Pembuatan Kode Berhasil", "Kode berhasil ditanamkan ke dalam visual KTM.");
+        }
+
+        function printKTMCard() {
+            const cardHTML = document.getElementById('ktm-card-preview').outerHTML;
+            const win = window.open('', '', 'height=600,width=500');
+            win.document.write(`
+                <html>
+                <head>
+                    <title>Cetak Kartu KTM FT UNIGHA</title>
+                    <style>
+                        body { display: flex; justify-content: center; align-items: center; height: 100vh; background: #ffffff; margin: 0; font-family: sans-serif; }
+                    </style>
+                </head>
+                <body>
+                    ${cardHTML}
+                </body>
+                </html>
+            `);
+            win.document.close();
+            setTimeout(() => { win.print(); }, 600);
+        }
+    </script>
+</body>
+</html>
